@@ -1,11 +1,14 @@
-﻿CREATE TABLE [time].[week]
+﻿create table [time].[week]
 (
-	[key] INT IDENTITY(1, 1) NOT NULL
-    , [id] NVARCHAR(32) NOT NULL
-    , [name] NVARCHAR(128) NULL
-	, [month] INT NOT NULL
-    , [modified_timestamp] DATETIME NULL CONSTRAINT [DF_week_modified_timestamp] DEFAULT GETUTCDATE()
-    , CONSTRAINT [PK_week_key] PRIMARY KEY ([key])
-	, CONSTRAINT [AK_week_id] UNIQUE ([id])
-	, CONSTRAINT [FK_week_month] FOREIGN KEY ([month]) REFERENCES [time].[month]([key]) ON DELETE CASCADE
+    [key] INT identity (1, 1) not null
+    , [id] NVARCHAR(32) not null
+    , [name] NVARCHAR(128) null
+    , [month] INT not null
+    , [modified_timestamp] DATETIME null
+    constraint [DF_week_modified_timestamp] default getutcdate()
+    , constraint [PK_week_key] primary key ([key])
+    , constraint [AK_week_id] unique ([id])
+    , constraint [FK_week_month] foreign key ([month]) references [time].[month] (
+        [key]
+    ) on delete cascade
 )

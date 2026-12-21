@@ -1,9 +1,15 @@
-﻿CREATE VIEW [time].[name_weekday]
-AS
-	SELECT	1 AS [id], 'Sunday' AS [name]
-	UNION ALL SELECT 2 AS [id], 'Monday' AS [name]
-	UNION ALL SELECT 3 AS [id], 'Tuesday' AS [name]
-	UNION ALL SELECT 4 AS [id], 'Wednesday' AS [name]
-	UNION ALL SELECT 5 AS [id], 'Thursday' AS [name]
-	UNION ALL SELECT 6 AS [id], 'Friday' AS [name]
-	UNION ALL SELECT 7 AS [id], 'Saturday' AS [name]
+﻿create view [time].[name_weekday]
+as
+select 1 as [id], 'Sunday' as [name]
+union all
+select 2 as [id], 'Monday' as [name]
+union all
+select 3 as [id], 'Tuesday' as [name]
+union all
+select 4 as [id], 'Wednesday' as [name]
+union all
+select 5 as [id], 'Thursday' as [name]
+union all
+select 6 as [id], 'Friday' as [name]
+union all
+select 7 as [id], 'Saturday' as [name]

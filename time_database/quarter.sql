@@ -1,11 +1,14 @@
-﻿CREATE TABLE [time].[quarter]
+﻿create table [time].[quarter]
 (
-	[key] INT IDENTITY(1, 1) NOT NULL
-    , [id] NVARCHAR(32) NOT NULL
-    , [name] NVARCHAR(128) NULL
-	, [half] INT NOT NULL
-    , [modified_timestamp] DATETIME NULL CONSTRAINT [DF_quarter_modified_timestamp] DEFAULT GETUTCDATE()
-    , CONSTRAINT [PK_quarter_key] PRIMARY KEY ([key])
-	, CONSTRAINT [AK_quarter_id] UNIQUE ([id])
-	, CONSTRAINT [FK_quarter_year] FOREIGN KEY ([half]) REFERENCES [time].[half]([key]) ON DELETE CASCADE
+    [key] INT identity (1, 1) not null
+    , [id] NVARCHAR(32) not null
+    , [name] NVARCHAR(128) null
+    , [half] INT not null
+    , [modified_timestamp] DATETIME null
+    constraint [DF_quarter_modified_timestamp] default getutcdate()
+    , constraint [PK_quarter_key] primary key ([key])
+    , constraint [AK_quarter_id] unique ([id])
+    , constraint [FK_quarter_year] foreign key ([half]) references [time].[half] (
+        [key]
+    ) on delete cascade
 )
