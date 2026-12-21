@@ -1,1 +1,1 @@
-﻿CREATE SCHEMA [time]
+﻿create schema [time]

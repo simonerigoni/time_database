@@ -1,0 +1,18 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: simonerigoni/github/.github/workflows/sqlfluff-ci.yml@c91b61f9dcc491e37c7bb8edae3ed668515fd165 # v1.9.0

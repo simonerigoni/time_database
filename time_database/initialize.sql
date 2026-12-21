@@ -1,155 +1,164 @@
-﻿CREATE PROCEDURE [time].[initialize]
-	@start_date DATE = N'20000101'
-	, @number_of_years INT = 1
-	, @country_holiday NVARCHAR(3) = N'ITA'
-	, @debug BIT = 0
-AS
-	/* based on https://www.mssqltips.com/sqlservertip/4054/creating-a-date-dimension-or-calendar-table-in-sql-server/ */
+﻿create procedure [time].[initialize]
+    @start_date DATE = N'20000101'
+    , @number_of_years INT = 1
+    , @country_holiday NVARCHAR(3) = N'ITA'
+    , @debug BIT = 0
+as
+/* based on mssqltips.com/sqlservertip/4054/
+ * creating-a-date-dimension-or-calendar-table-in-sql-server/
+ */
 
-	-- prevent set or regional settings from interfering with interpretation of dates / literals
+-- prevent set or regional settings from interfering with interpretation of dates / literals
 
-	SET NOCOUNT ON
-	SET DATEFIRST 7
-	SET DATEFORMAT mdy
-	SET LANGUAGE US_ENGLISH
+set nocount on
+set datefirst 7
+set dateformat mdy
+set language US_ENGLISH
 
-	IF @start_date = N'20000101'
-		SET @start_date = CAST(YEAR(GETUTCDATE()) AS NVARCHAR) + N'0101'
+if @start_date = N'20000101'
+    set @start_date = cast(year(getutcdate()) as NVARCHAR) + N'0101'
 
-	DECLARE @state INT = 16
-		, @severity INT =1
-		, @message NVARCHAR(MAX)
-		, @sql NVARCHAR(MAX)
-		, @cut_off_date DATE = DATEADD(YEAR, @number_of_years, @start_date)
+declare
+    @state INT = 16
+    , @severity INT = 1
+    , @message NVARCHAR(max)
+    , @sql NVARCHAR(max)
+    , @cut_off_date DATE = dateadd(year, @number_of_years, @start_date)
 
-	IF @country_holiday NOT IN (N'ITA', N'USA')
-	BEGIN
-		SET @message = N'Error: ' + @country_holiday + N'not implemented'
-		RAISERROR(@message, @state, @severity)
-	END
+if @country_holiday not in (N'ITA', N'USA')
+    begin
+        set @message = N'Error: ' + @country_holiday + N'not implemented'
+        raiserror (@message, @state, @severity)
+    end
 
-	-- this is just a holding table for intermediate calculations
+-- this is just a holding table for intermediate calculations
 
-	DROP TABLE IF EXISTS [dbo].[#dimension]
+drop table if exists [dbo].[#dimension]
 
-	CREATE TABLE [dbo].[#dimension]
-	(
-		[date] DATE PRIMARY KEY
-		, [day] AS DATEPART(DAY, [date])
-		, [month] AS DATEPART(MONTH, [date])
-		, [first_of_month] AS CONVERT(DATE, DATEADD(MONTH, DATEDIFF(MONTH, 0, [date]), 0))
-		, [month_name] AS DATENAME(MONTH, [date])
-		, [week] AS DATEPART(WEEK, [date])
-		, [ISO_week] AS DATEPART(ISO_WEEK, [date])
-		, [day_of_week] AS DATEPART(WEEKDAY, [date])
-		, [quarter] AS DATEPART(QUARTER, [date])
-		, [year] AS DATEPART(YEAR, [date])
-		, [first_of_year] AS CONVERT(DATE, DATEADD(YEAR, DATEDIFF(YEAR, 0, [date]), 0))
-		, [style_112] AS CONVERT(CHAR(8), [date], 112)
-		, [style_101] AS CONVERT(CHAR(10), [date], 101)
-	)
+create table [dbo].[#dimension]
+(
+    [date] DATE primary key
+    , [day] as datepart(day, [date])
+    , [month] as datepart(month, [date])
+    , [first_of_month] as convert(DATE, dateadd(month, datediff(month, 0, [date]), 0))
+    , [month_name] as datename(month, [date])
+    , [week] as datepart(week, [date])
+    , [ISO_week] as datepart(iso_week, [date])
+    , [day_of_week] as datepart(weekday, [date])
+    , [quarter] as datepart(quarter, [date])
+    , [year] as datepart(year, [date])
+    , [first_of_year] as convert(DATE, dateadd(year, datediff(year, 0, [date]), 0))
+    , [style_112] as convert(CHAR(8), [date], 112)
+    , [style_101] as convert(CHAR(10), [date], 101)
+)
 
-	INSERT [dbo].[#dimension]([date])
-	SELECT D
-	FROM
-	(
-		SELECT D = DATEADD(DAY, rn - 1, @start_date)
-		FROM 
-		(
-			SELECT TOP (DATEDIFF(DAY, @start_date, @cut_off_date)) rn = ROW_NUMBER() OVER (ORDER BY S1.[object_id])
-			FROM [sys].[all_objects] AS S1
-			CROSS JOIN [sys].[all_objects] AS S2
-			-- on my system this would support > 5 million days
-			ORDER BY S1.[object_id]
-		) AS X
-	) AS Y
+insert [dbo].[#dimension] ([date])
+select D
+from
+    (
+        select D = dateadd(day, RN - 1, @start_date)
+        from
+            (
+                select top (datediff(day, @start_date, @cut_off_date))
+                    RN = row_number() over (order by S1.[object_id])
+                from [sys].[all_objects] as S1
+                cross join [sys].[all_objects] as S2
+                -- on my system this would support > 5 million days
+                order by S1.[object_id]
+            ) as X
+    ) as Y
 
-	--SELECT * FROM [dbo].[#dimension]
+--SELECT * FROM [dbo].[#dimension]
 
-	DROP TABLE IF EXISTS [dbo].[date_dimension]
+drop table if exists [dbo].[date_dimension]
 
-	CREATE TABLE [dbo].[date_dimension]
-	(
-		[date] DATE NOT NULL
-		, [day] TINYINT NOT NULL
-		, [day_suffix] CHAR(2) NOT NULL
-		, [weekday] TINYINT NOT NULL
-		, [weekday_name] VARCHAR(10) NOT NULL
-		, [is_weekend] BIT NOT NULL
-		, [is_holiday] BIT NOT NULL
-		, [holiday_text] VARCHAR(64) SPARSE
-		, [DOW_in_month] TINYINT NOT NULL
-		, [day_of_year] SMALLINT NOT NULL
-		, [week_of_month] TINYINT NOT NULL
-		, [week_of_year] TINYINT NOT NULL
-		, [ISO_week_of_year] TINYINT NOT NULL
-		, [month] TINYINT NOT NULL
-		, [month_name] VARCHAR(10) NOT NULL
-		, [quarter] TINYINT NOT NULL
-		, [quarter_name] VARCHAR(6)  NOT NULL
-		, [year] INT NOT NULL
-		, [MMYYYY] CHAR(6) NOT NULL
-		, [month_year] CHAR(7) NOT NULL
-		, [first_day_of_month] DATE NOT NULL
-		, [last_day_of_month] DATE NOT NULL
-		, [first_day_of_quarter] DATE NOT NULL
-		, [last_day_of_quarter] DATE NOT NULL
-		, [first_day_of_year] DATE NOT NULL
-		, [last_day_of_year] DATE NOT NULL
-		, [first_day_of_next_month] DATE NOT NULL
-		, [first_day_of_next_year] DATE NOT NULL
-	)
+create table [dbo].[date_dimension]
+(
+    [date] DATE not null
+    , [day] TINYINT not null
+    , [day_suffix] CHAR(2) not null
+    , [weekday] TINYINT not null
+    , [weekday_name] VARCHAR(10) not null
+    , [is_weekend] BIT not null
+    , [is_holiday] BIT not null
+    , [holiday_text] VARCHAR(64) sparse
+    , [DOW_in_month] TINYINT not null
+    , [day_of_year] SMALLINT not null
+    , [week_of_month] TINYINT not null
+    , [week_of_year] TINYINT not null
+    , [ISO_week_of_year] TINYINT not null
+    , [month] TINYINT not null
+    , [month_name] VARCHAR(10) not null
+    , [quarter] TINYINT not null
+    , [quarter_name] VARCHAR(6) not null
+    , [year] INT not null
+    , [MMYYYY] CHAR(6) not null
+    , [month_year] CHAR(7) not null
+    , [first_day_of_month] DATE not null
+    , [last_day_of_month] DATE not null
+    , [first_day_of_quarter] DATE not null
+    , [last_day_of_quarter] DATE not null
+    , [first_day_of_year] DATE not null
+    , [last_day_of_year] DATE not null
+    , [first_day_of_next_month] DATE not null
+    , [first_day_of_next_year] DATE not null
+)
 
-	INSERT [dbo].[date_dimension] WITH (TABLOCKX)
-	SELECT [date] = [date]
-		, [day] = CONVERT(TINYINT, [day])
-		, [day_suffix] = CONVERT(CHAR(2), CASE
-											WHEN [day] / 10 = 1 THEN N'th'
-											ELSE 
-												CASE RIGHT([day], 1) 
-													WHEN N'1' THEN N'st' 
-													WHEN N'2' THEN N'nd' 
-													WHEN N'3' THEN N'rd' 
-													ELSE N'th' 
-												END
-											END)	
-		, [weekday] = CONVERT(TINYINT, [day_of_week])
-		, [weekday_name] = CONVERT(VARCHAR(10), DATENAME(WEEKDAY, [date]))
-		, [is_weekend] = CONVERT(BIT, CASE WHEN [day_of_Week] IN (1,7) THEN 1 ELSE 0 END)
-		, [is_holiday] = CONVERT(BIT, 0)
-		, [holiday_text] = CONVERT(VARCHAR(64), NULL)
-		, [DOW_in_month] = CONVERT(TINYINT, ROW_NUMBER() OVER (PARTITION BY [first_of_month], [day_of_week] ORDER BY [date]))
-		, [day_of_year] = CONVERT(SMALLINT, DATEPART(DAYOFYEAR, [date]))
-		, [week_of_month] = CONVERT(TINYINT, DENSE_RANK() OVER (PARTITION BY [year], [month] ORDER BY [week]))
-		, [week_of_year] = CONVERT(TINYINT, [Week])
-		, [ISO_week_of_year] = CONVERT(TINYINT, [ISO_week])
-		, [month] = CONVERT(TINYINT, [Month])
-		, [month_name] = CONVERT(VARCHAR(10), [month_name])
-		, [quarter] = CONVERT(TINYINT, [Quarter])
-		, [quarter_name] = CONVERT(VARCHAR(6), CASE [quarter] 
-													WHEN 1 THEN N'First'
-													WHEN 2 THEN N'Second'
-													WHEN 3 THEN N'Third'
-													WHEN 4 THEN N'Fourth' 
-												END)
-		, [year] = [year]
-		, [MMYYYY] = CONVERT(CHAR(6), LEFT([style_101], 2) + LEFT([style_112], 4))
-		, [month_year] = CONVERT(CHAR(7), LEFT([month_name], 3) + LEFT([style_112], 4))
-		, [first_day_of_month] = [first_of_month]
-		, [last_day_of_month] = MAX([date]) OVER (PARTITION BY [year], [month])
-		, [first_day_of_quarter] = MIN([date]) OVER (PARTITION BY [year], [quarter])
-		, [last_day_of_quarter] = MAX([date]) OVER (PARTITION BY [year], [quarter])
-		, [first_day_of_Year] = [first_of_year]
-		, [last_day_of_year] = MAX([date]) OVER (PARTITION BY [year])
-		, [first_day_of_next_month] = DATEADD(MONTH, 1, [first_of_month])
-		, [first_day_of_next_year] = DATEADD(YEAR,  1, [first_of_year])
-	FROM [dbo].[#dimension]
-	OPTION (MAXDOP 1)
+insert [dbo].[date_dimension] with (tablockx)
+select
+    [date]
+    , [day] = convert(TINYINT, [day])
+    , [day_suffix] = convert(CHAR(2), case
+        when [day] / 10 = 1 then N'th'
+        else
+            case right([day], 1)
+                when N'1' then N'st'
+                when N'2' then N'nd'
+                when N'3' then N'rd'
+                else N'th'
+            end
+    end)
+    , [weekday] = convert(TINYINT, [day_of_week])
+    , [weekday_name] = convert(VARCHAR(10), datename(weekday, [date]))
+    , [is_weekend] = convert(BIT, case when [day_of_Week] in (1, 7) then 1 else 0 end)
+    , [is_holiday] = convert(BIT, 0)
+    , [holiday_text] = convert(VARCHAR(64), null)
+    , [DOW_in_month] = convert(
+        TINYINT, row_number() over (partition by [first_of_month], [day_of_week] order by [date])
+    )
+    , [day_of_year] = convert(SMALLINT, datepart(dayofyear, [date]))
+    , [week_of_month] = convert(
+        TINYINT, dense_rank() over (partition by [year], [month] order by [week])
+    )
+    , [week_of_year] = convert(TINYINT, [Week])
+    , [ISO_week_of_year] = convert(TINYINT, [ISO_week])
+    , [month] = convert(TINYINT, [Month])
+    , [month_name] = convert(VARCHAR(10), [month_name])
+    , [quarter] = convert(TINYINT, [Quarter])
+    , [quarter_name] = convert(VARCHAR(6), case [quarter]
+        when 1 then N'First'
+        when 2 then N'Second'
+        when 3 then N'Third'
+        when 4 then N'Fourth'
+    end)
+    , [year]
+    , [MMYYYY] = convert(CHAR(6), left([style_101], 2) + left([style_112], 4))
+    , [month_year] = convert(CHAR(7), left([month_name], 3) + left([style_112], 4))
+    , [first_day_of_month] = [first_of_month]
+    , [last_day_of_month] = max([date]) over (partition by [year], [month])
+    , [first_day_of_quarter] = min([date]) over (partition by [year], [quarter])
+    , [last_day_of_quarter] = max([date]) over (partition by [year], [quarter])
+    , [first_day_of_Year] = [first_of_year]
+    , [last_day_of_year] = max([date]) over (partition by [year])
+    , [first_day_of_next_month] = dateadd(month, 1, [first_of_month])
+    , [first_day_of_next_year] = dateadd(year, 1, [first_of_year])
+from [dbo].[#dimension]
+option (maxdop 1)
 
-	--SELECT * FROM [dbo].[date_dimension]
+--SELECT * FROM [dbo].[date_dimension]
 
-	--UPDATE [dbo].[date_dimension] with country holiday
-	SET @sql = N'
+--UPDATE [dbo].[date_dimension] with country holiday
+set @sql = N'
 ;WITH X AS 
 (
 	SELECT [date]
@@ -169,9 +178,9 @@ AS
 )
 '
 
-	IF @country_holiday = N'ITA'
-	BEGIN
-		SET @sql = @sql + N'
+if @country_holiday = N'ITA'
+    begin
+        set @sql = @sql + N'
 UPDATE X SET [is_holiday] = 1
 	, [holiday_text] = CASE
 		WHEN ([date] = [first_day_of_year]) THEN N''New Year Day'' -- January 1st
@@ -196,10 +205,10 @@ WHERE ([date] = [first_day_of_year])
 	OR ([month_name] = N''December'' AND [day] = 25)
 	OR ([month_name] = N''December'' AND [day] = 26)
 '
-	END
-	ELSE --IF @country_holiday = N'USA'
-	BEGIN
-		SET @sql = @sql + N'
+    end
+else --IF @country_holiday = N'USA'
+    begin
+        set @sql = @sql + N'
 UPDATE X SET [is_holiday] = 1
 	, [holiday_text] = CASE
 		WHEN ([date] = [first_day_of_year]) THEN N''New Year Day'' -- January 1st
@@ -224,48 +233,53 @@ WHERE ([date] = [first_day_of_year])
 		OR ([DOW_in_month] = 4 AND [month_name] = N''November'' AND [weekday_name] = N''Thursday'')
 		OR ([month_name] = N''December'' AND [day] = 25)
 '
-	END
+    end
 
-	EXECUTE sp_executesql @sql
+execute SP_EXECUTESQL @sql
 
-	--UPDATE [dbo].[date_dimension] with Easter holidays
+--UPDATE [dbo].[date_dimension] with Easter holidays
 
-	;WITH X AS 
-	(
-		SELECT D.[date]
-			, D.[is_holiday]
-			, D.[holiday_text]
-			, H.[holiday_name]
-		FROM [dbo].[date_dimension] D
-		CROSS APPLY [time].[get_easter_holidays](d.[year]) H
-		WHERE D.[date] = H.[date]
-	)
+; with X as (
+    select
+        D.[date]
+        , D.[is_holiday]
+        , D.[holiday_text]
+        , H.[holiday_name]
+    from [dbo].[date_dimension] D
+    cross apply [time].[get_easter_holidays](D.[year]) H
+    where D.[date] = H.[date]
+)
 
-	UPDATE X SET [is_holiday] = 1
-		, [holiday_text] = [holiday_name]
+update X set
+    [is_holiday] = 1
+    , [holiday_text] = [holiday_name]
 
-	--UPDATE with USA shopping holiday (It is a working day so [IsHoliday] = 0 even if it has [HolidayText] not NULL)
+--UPDATE with USA shopping holiday
+--(It is a working day so [IsHoliday] = 0 even if it has [HolidayText] not NULL)
 
-	IF @country_holiday = N'USA'
-	BEGIN
-		UPDATE D SET [is_holiday] = 0
-			, [holiday_text] = N'Black Friday'
-		FROM [dbo].[date_dimension] D
-		INNER JOIN
-		(
-			SELECT [date]
-				, [year]
-				, [day_of_year]
-			FROM [dbo].[date_dimension] 
-			WHERE [holiday_text] = N'Thanksgiving Day'
-		) AS SRC 
-		ON D.[year] = SRC.[year] 
-			AND D.[day_of_year] = SRC.[day_of_year] + 1
-	END
+if @country_holiday = N'USA'
+    begin
+        update D set
+            [is_holiday] = 0
+            , [holiday_text] = N'Black Friday'
+        from [dbo].[date_dimension] D
+        inner join
+            (
+                select
+                    [date]
+                    , [year]
+                    , [day_of_year]
+                from [dbo].[date_dimension]
+                where [holiday_text] = N'Thanksgiving Day'
+            ) as SRC
+            on
+                D.[year] = SRC.[year]
+                and D.[day_of_year] = SRC.[day_of_year] + 1
+    end
 
-	--SELECT * FROM [dbo].[date_dimension]
+--SELECT * FROM [dbo].[date_dimension]
 
-	SET @sql = N'
+set @sql = N'
 MERGE [time].[year] AS T
 USING 
 (
@@ -495,15 +509,15 @@ WHEN NOT MATCHED BY SOURCE THEN
 ;
 '
 
-	IF @debug = 0
-	BEGIN
-		EXECUTE sp_executesql @sql
-		DROP TABLE [dbo].[date_dimension]
-		DROP TABLE [#dimension]
-	END
-	ELSE
-	BEGIN
-		EXECUTE [dbo].[PRINT] @sql
-	END
+if @debug = 0
+    begin
+        execute SP_EXECUTESQL @sql
+        drop table [dbo].[date_dimension]
+        drop table [#dimension]
+    end
+else
+    begin
+        execute [dbo].[PRINT] @sql
+    end
 
-	SET NOCOUNT OFF
+set nocount off

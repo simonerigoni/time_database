@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE [dbo].[print]
-	@message NVARCHAR(MAX)
-AS
-	PRINT CAST(@message AS NTEXT)
+﻿create procedure [dbo].[print]
+    @message NVARCHAR(max)
+as
+print cast(@message as NTEXT)
