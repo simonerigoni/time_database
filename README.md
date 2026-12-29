@@ -1,6 +1,6 @@
 # Time Database
 
-[![CI](https://github.com/simonerigoni/time_database/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/simonerigoni/time_database/actions/workflows/ci.yml?query=branch%3Amaster) [![License](https://img.shields.io/github/license/simonerigoni/time_database)](LICENSE.md) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![CI](https://github.com/simonerigoni/time_database/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/simonerigoni/time_database/actions/workflows/ci.yml?query=branch%3Amaster) [![License](https://img.shields.io/github/license/simonerigoni/time_database)](LICENSE.md) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit) [![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovatebot)](https://renovatebot.com)
 
 ## Introduction
 
