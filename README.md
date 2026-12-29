@@ -15,8 +15,8 @@ Running `EXECEUTE [dbo].[initiaize]	@start_date = N'20190101', @number_of_years 
 ## Software and Libraries
 
 This project uses TSQL and was developed using 
-* [Microsoft Visual Studio Community](https://visualstudio.microsoft.com/vs/community/) 2019 16.3.5
-* [Microsoft SQL Server Management Studio](https://docs.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms?view=sql-server-ver15) 14.0.17289.0 
+- [Microsoft Visual Studio Community](https://visualstudio.microsoft.com/vs/community/) 2019 16.3.5
+- [Microsoft SQL Server Management Studio](https://docs.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms?view=sql-server-ver15) 14.0.17289.0 
 
 ## Code Quality
 
